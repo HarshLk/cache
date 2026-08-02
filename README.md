@@ -108,6 +108,17 @@ Run the complete regression:
 make regression
 ```
 
+Each run writes per-case logs plus machine-readable summaries to:
+
+```text
+reports/regression/summary.csv
+reports/regression/summary.jsonl
+```
+
+The records identify the test, associativity, tag-parity setting, seed,
+pass/fail status, log, and VCD. Override the seed list with, for example,
+`make regression SEEDS="1 2 3"`.
+
 Override associativity for the integrated smoke test:
 
 ```bash
