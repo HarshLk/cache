@@ -386,3 +386,55 @@ Every test top must accept and print `+SEED=<integer>`, support optional
 clear `TEST_PASS`, and avoid unsupported UVM, covergroup, or concurrent-SVA
 features. Randomized integration tests compare processor-visible completions
 against an independent memory reference rather than reproducing cache internals.
+
+## 11. Architecture Diagrams
+
+### 11.1 Cache datapath
+
+```mermaid
+flowchart LR
+    CPU[Processor request/response] <--> CTRL[Blocking controller]
+    CTRL --> TAGS[Synchronous tag array]
+    TAGS --> CMP[Tag comparator and parity check]
+    CMP --> CTRL
+    CTRL --> DATA[Synchronous 32-bit data array]
+    DATA --> CTRL
+    CTRL <--> REPL[Invalid-first tree pseudo-LRU]
+    DATA --> WB[Writeback buffer]
+    CTRL --> WB
+    WB --> CTRL
+    CTRL <--> MEM[256-bit lower-memory interface]
+```
+
+### 11.2 Controller state machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> IDLE
+    IDLE --> LOOKUP_READ: request accepted
+    LOOKUP_READ --> LOOKUP_EVALUATE
+    LOOKUP_EVALUATE --> READ_DATA: read hit
+    LOOKUP_EVALUATE --> WRITE_HIT: write hit
+    LOOKUP_EVALUATE --> VICTIM_BEGIN: dirty miss
+    LOOKUP_EVALUATE --> REFILL_REQUEST: clean miss
+    LOOKUP_EVALUATE --> TAG_ERROR: clean tag-parity error
+    LOOKUP_EVALUATE --> RESPONSE: dirty tag error or multiple hit
+    READ_DATA --> READ_RETURN
+    READ_RETURN --> RESPONSE
+    WRITE_HIT --> RESPONSE
+    VICTIM_BEGIN --> VICTIM_READ
+    VICTIM_READ --> VICTIM_CAPTURE
+    VICTIM_CAPTURE --> VICTIM_READ: more words
+    VICTIM_CAPTURE --> WRITEBACK_REQUEST: line complete
+    WRITEBACK_REQUEST --> WRITEBACK_WAIT: request accepted
+    WRITEBACK_WAIT --> REFILL_REQUEST: acknowledgement
+    WRITEBACK_WAIT --> RESPONSE: memory error
+    REFILL_REQUEST --> REFILL_WAIT: request accepted
+    REFILL_WAIT --> INSTALL: refill data
+    REFILL_WAIT --> RESPONSE: memory error
+    INSTALL --> INSTALL: more words
+    INSTALL --> LOOKUP_READ: line complete; replay
+    TAG_ERROR --> TAG_ERROR: more corrupt clean ways
+    TAG_ERROR --> RESPONSE: invalidation complete
+    RESPONSE --> IDLE: response accepted
+```

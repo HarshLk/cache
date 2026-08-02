@@ -9,14 +9,16 @@ SEEDS ?= 1 17 20260802
 
 .DEFAULT_GOAL := help
 
-.PHONY: help tools sim regression wave list clean
+.PHONY: help tools sim check-params regression render-waves wave list clean
 
 help:
 	@printf '%s\n' \
 		"Cache controller development targets:" \
 		"  make tools                         Check Icarus, vvp, and GTKWave" \
 		"  make sim TOP=<top> TEST=<file>     Compile and run one test" \
+		"  make check-params                  Check accepted/rejected cache geometry" \
 		"  make regression                    Run focused and 1/2/4-way tests" \
+		"  make render-waves                  Render documented GTKWave figures" \
 		"  make wave WAVE=<file.vcd>          Open a generated waveform" \
 		"  make list                          List current RTL and testbench sources" \
 		"  make clean                         Remove generated outputs" \
@@ -34,8 +36,14 @@ sim: tools
 		PARAMS="$(PARAMS)" \
 		./scripts/run_sim.sh
 
-regression: tools
+check-params: tools
+	@./scripts/check_parameters.sh
+
+regression: tools check-params
 	@SEEDS="$(SEEDS)" ./scripts/run_regression.sh
+
+render-waves: tools
+	@./scripts/render_waveforms.sh
 
 wave:
 	@test -f "$(WAVE)" || { \

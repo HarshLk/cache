@@ -2,15 +2,15 @@
 
 module tb_smoke #(
     parameter WAYS              = 4,
-    parameter TAG_PARITY_ENABLE = 1
+    parameter TAG_PARITY_ENABLE = 1,
+    parameter CACHE_BYTES       = 4 * WAYS * 32,
+    parameter MEMORY_LINES      = 64
 );
 
     localparam ADDR_WIDTH      = 16;
-    localparam SETS            = 4;
     localparam LINE_BYTES      = 32;
+    localparam SETS            = CACHE_BYTES / (WAYS * LINE_BYTES);
     localparam WORDS_PER_LINE  = 8;
-    localparam CACHE_BYTES     = SETS * WAYS * LINE_BYTES;
-    localparam MEMORY_LINES    = 64;
     localparam MEMORY_WORDS    = MEMORY_LINES * WORDS_PER_LINE;
     localparam RANDOM_REQUESTS = 300;
     localparam CACHE_ENTRIES   = SETS * WAYS;
@@ -67,6 +67,7 @@ module tb_smoke #(
     integer memory_write_count;
     integer reads_before;
     integer writes_before;
+    integer conflict_index;
     reg     random_write;
     reg [31:0] random_wdata;
     reg [1023:0] vcd_path;
@@ -179,6 +180,17 @@ module tb_smoke #(
                     32'h60000000 | (line_number << 8) | make_word;
             end
             make_line = line_value;
+        end
+    endfunction
+
+    function [ADDR_WIDTH-1:0] conflict_address;
+        input integer tag_number;
+        input integer set_number;
+        input integer byte_offset;
+        begin
+            conflict_address =
+                (tag_number * SETS * LINE_BYTES) +
+                (set_number * LINE_BYTES) + byte_offset;
         end
     endfunction
 
@@ -479,6 +491,14 @@ module tb_smoke #(
             $dumpvars(0, tb_smoke);
         end
 
+        if (SETS < 3) begin
+            $fatal(1, "tb_smoke requires at least three cache sets");
+        end
+        if (MEMORY_LINES * LINE_BYTES < CACHE_BYTES * 2) begin
+            $fatal(1,
+                "tb_smoke backing memory must be at least twice cache size");
+        end
+
         scoreboard.clear_reference();
         for (line_index = 0; line_index < MEMORY_LINES;
              line_index = line_index + 1) begin
@@ -588,27 +608,106 @@ module tb_smoke #(
         run_request(1'b0, 16'h000c, 32'b0,
             32'ha5a55a5a, 1'b0, 0);
 
+        reads_before = memory_read_count;
+        writes_before = memory_write_count;
+        for (conflict_index = 0; conflict_index <= WAYS;
+             conflict_index = conflict_index + 1) begin
+            run_request(
+                1'b0,
+                conflict_address(conflict_index, 1, 0),
+                32'b0,
+                architectural_memory[address_word_index(
+                    conflict_address(conflict_index, 1, 0))],
+                1'b0,
+                conflict_index % 2
+            );
+        end
+        if (memory_read_count != reads_before + WAYS + 1 ||
+            memory_write_count != writes_before) begin
+            $fatal(1,
+                "Real-set clean conflict sequence did not evict cleanly");
+        end
+
+        run_request(
+            1'b0,
+            conflict_address(0, 2, 12),
+            32'b0,
+            architectural_memory[address_word_index(
+                conflict_address(0, 2, 12))],
+            1'b0,
+            0
+        );
+        run_request(
+            1'b1,
+            conflict_address(0, 2, 12),
+            32'hd17e0000 | WAYS,
+            32'b0,
+            1'b0,
+            1
+        );
+        for (conflict_index = 1; conflict_index < WAYS;
+             conflict_index = conflict_index + 1) begin
+            run_request(
+                1'b0,
+                conflict_address(conflict_index, 2, 0),
+                32'b0,
+                architectural_memory[address_word_index(
+                    conflict_address(conflict_index, 2, 0))],
+                1'b0,
+                0
+            );
+        end
+        reads_before = memory_read_count;
+        writes_before = memory_write_count;
+        run_request(
+            1'b0,
+            conflict_address(WAYS, 2, 0),
+            32'b0,
+            architectural_memory[address_word_index(
+                conflict_address(WAYS, 2, 0))],
+            1'b0,
+            2
+        );
+        if (memory_read_count != reads_before + 1 ||
+            memory_write_count != writes_before + 1) begin
+            $fatal(1,
+                "Real-set dirty conflict did not write back then refill");
+        end
+        memory_model.inspect_line(
+            conflict_address(0, 2, 0),
+            inspected_line
+        );
+        if (inspected_line[3*32 +: 32] !== (32'hd17e0000 | WAYS)) begin
+            $fatal(1, "Real-set dirty writeback data mismatch");
+        end
+
         if (WAYS == 4) begin
-            run_request(1'b1, 16'h0088, 32'h11223344,
+            run_request(1'b1, conflict_address(1, 0, 8), 32'h11223344,
                 32'b0, 1'b0, 1);
-            run_request(1'b0, 16'h0104, 32'b0,
-                architectural_memory[address_word_index(16'h0104)],
+            run_request(1'b0, conflict_address(2, 0, 4), 32'b0,
+                architectural_memory[address_word_index(
+                    conflict_address(2, 0, 4))],
                 1'b0, 0);
-            run_request(1'b0, 16'h0180, 32'b0,
-                architectural_memory[address_word_index(16'h0180)],
+            run_request(1'b0, conflict_address(3, 0, 0), 32'b0,
+                architectural_memory[address_word_index(
+                    conflict_address(3, 0, 0))],
                 1'b0, 0);
 
             reads_before = memory_read_count;
             writes_before = memory_write_count;
-            run_request(1'b0, 16'h020c, 32'b0,
-                architectural_memory[address_word_index(16'h020c)],
+            run_request(1'b0, conflict_address(4, 0, 12), 32'b0,
+                architectural_memory[address_word_index(
+                    conflict_address(4, 0, 12))],
                 1'b0, 2);
             if (memory_read_count != reads_before + 1 ||
                 memory_write_count != writes_before + 1) begin
                 $fatal(1,
                     "Dirty eviction did not issue writeback then refill");
             end
-            memory_model.inspect_line(16'h0000, inspected_line);
+            memory_model.inspect_line(
+                conflict_address(0, 0, 0),
+                inspected_line
+            );
             for (word_index = 0; word_index < WORDS_PER_LINE;
                  word_index = word_index + 1) begin
                 if (inspected_line[(word_index*32) +: 32] !==
@@ -621,13 +720,17 @@ module tb_smoke #(
 
             reads_before = memory_read_count;
             writes_before = memory_write_count;
-            run_request_with_memory_error(1'b0, 16'h0280, 32'b0);
+            run_request_with_memory_error(
+                1'b0,
+                conflict_address(5, 0, 0),
+                32'b0
+            );
             if (memory_read_count != reads_before + 1 ||
                 memory_write_count != writes_before) begin
                 $fatal(1, "Refill error issued unexpected memory traffic");
             end
 
-            run_request(1'b1, 16'h0104, 32'h55667788,
+            run_request(1'b1, conflict_address(2, 0, 4), 32'h55667788,
                 32'b0, 1'b0, 0);
             if (memory_read_count != reads_before + 1) begin
                 $fatal(1, "Failed refill overwrote its clean victim");
@@ -635,24 +738,35 @@ module tb_smoke #(
 
             reads_before = memory_read_count;
             writes_before = memory_write_count;
-            run_request_with_memory_error(1'b0, 16'h0300, 32'b0);
+            run_request_with_memory_error(
+                1'b0,
+                conflict_address(6, 0, 0),
+                32'b0
+            );
             if (memory_write_count != writes_before + 1 ||
                 memory_read_count != reads_before) begin
                 $fatal(1, "Writeback error did not abort before refill");
             end
-            memory_model.inspect_line(16'h0080, inspected_line);
+            memory_model.inspect_line(
+                conflict_address(1, 0, 0),
+                inspected_line
+            );
             if (inspected_line[2*32 +: 32] === 32'h11223344) begin
                 $fatal(1, "Failed writeback modified backing memory");
             end
 
-            run_request(1'b0, 16'h0300, 32'b0,
-                architectural_memory[address_word_index(16'h0300)],
+            run_request(1'b0, conflict_address(6, 0, 0), 32'b0,
+                architectural_memory[address_word_index(
+                    conflict_address(6, 0, 0))],
                 1'b0, 1);
-            memory_model.inspect_line(16'h0080, inspected_line);
+            memory_model.inspect_line(
+                conflict_address(1, 0, 0),
+                inspected_line
+            );
             if (inspected_line[2*32 +: 32] !== 32'h11223344) begin
                 $fatal(1, "Writeback retry did not preserve dirty data");
             end
-            run_request(1'b0, 16'h0088, 32'b0,
+            run_request(1'b0, conflict_address(1, 0, 8), 32'b0,
                 32'h11223344, 1'b0, 0);
         end
 
@@ -686,10 +800,12 @@ module tb_smoke #(
         end
 
         $display(
-            "TEST_PASS tb_smoke seed=%0d ways=%0d tag_parity=%0d requests=%0d reads=%0d writes=%0d errors=%0d mem_reads=%0d mem_writes=%0d",
+            "TEST_PASS tb_smoke seed=%0d ways=%0d tag_parity=%0d cache_bytes=%0d sets=%0d requests=%0d reads=%0d writes=%0d errors=%0d mem_reads=%0d mem_writes=%0d",
             seed,
             WAYS,
             TAG_PARITY_ENABLE,
+            CACHE_BYTES,
+            SETS,
             scoreboard_requests,
             scoreboard_reads,
             scoreboard_writes,
