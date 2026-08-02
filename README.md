@@ -108,12 +108,32 @@ Run the complete regression:
 make regression
 ```
 
+Each run writes per-case logs plus machine-readable summaries to:
+
+```text
+reports/regression/summary.csv
+reports/regression/summary.jsonl
+```
+
+The records identify the test, associativity, tag-parity setting, seed,
+pass/fail status, log, and VCD. Override the seed list with, for example,
+`make regression SEEDS="1 2 3"`.
+
 Override associativity for the integrated smoke test:
 
 ```bash
 make sim TOP=tb_smoke TEST=tb/tests/tb_smoke.sv \
   PARAMS=-Ptb_smoke.WAYS=2 SEED=2
 ```
+
+Run the 4-way parity-disabled PPA comparison configuration directly with:
+
+```bash
+make sim TOP=tb_smoke TEST=tb/tests/tb_smoke.sv \
+  PARAMS="-Ptb_smoke.WAYS=4 -Ptb_smoke.TAG_PARITY_ENABLE=0" SEED=2
+```
+
+The full regression includes this configuration automatically.
 
 Open a generated waveform:
 

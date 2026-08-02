@@ -67,9 +67,11 @@ small, integrated integrity feature with clear behavior and measurable cost.
 
 ### Remaining
 
-- [ ] Dedicated integration fault-injection coverage for tag parity
+- [x] Dedicated integration fault-injection coverage for tag parity
 - [ ] Broader randomized full-cache regression across configurations and seeds
-- [ ] Machine-readable regression summary and archived waveform audit
+- [x] Machine-readable CSV/JSONL regression summaries
+- [x] 4-way parity-disabled integration comparison
+- [ ] Archived waveform audit
 - [ ] Zynq-7000 wrapper and hardware self-test
 - [ ] Board constraints and reproducible Vivado batch flow
 - [ ] Post-route utilization, timing, and power measurements
@@ -359,11 +361,12 @@ lower-memory errors.
 
 ### Stage 4: Regression hardening - next
 
-- Add explicit tag-parity corruption at integration level.
+- [x] Add explicit tag-parity corruption at integration level.
 - Expand randomized traffic and multi-seed automation.
-- Run 1/2/4-way parity-enabled regressions.
-- Run a 4-way parity-disabled comparison.
-- Archive concise regression and waveform-audit evidence.
+- [x] Run 1/2/4-way parity-enabled regressions.
+- [x] Run a 4-way parity-disabled comparison.
+- [x] Generate concise CSV and JSONL regression summaries.
+- Archive waveform-audit evidence.
 
 ### Stage 5: FPGA demonstration
 
