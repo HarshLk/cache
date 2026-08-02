@@ -47,13 +47,51 @@ module cache_top #(
         end
     endfunction
 
+    function integer is_power_of_two;
+        input integer value;
+        begin
+            is_power_of_two =
+                (value > 0) && ((value & (value - 1)) == 0);
+        end
+    endfunction
+
     localparam LINE_WIDTH = LINE_BYTES * 8;
     localparam WORDS_PER_LINE = LINE_BYTES / 4;
     localparam SETS = CACHE_BYTES / (LINE_BYTES * WAYS);
-    localparam SET_INDEX_WIDTH = integer_log2(SETS);
+    localparam COMPUTED_SET_INDEX_WIDTH = integer_log2(SETS);
+    localparam SET_INDEX_WIDTH =
+        (COMPUTED_SET_INDEX_WIDTH > 0) ? COMPUTED_SET_INDEX_WIDTH : 1;
     localparam WORD_INDEX_WIDTH = integer_log2(WORDS_PER_LINE);
     localparam OFFSET_WIDTH = integer_log2(LINE_BYTES);
-    localparam TAG_WIDTH = ADDR_WIDTH - SET_INDEX_WIDTH - OFFSET_WIDTH;
+    localparam COMPUTED_TAG_WIDTH =
+        ADDR_WIDTH - COMPUTED_SET_INDEX_WIDTH - OFFSET_WIDTH;
+    localparam TAG_WIDTH =
+        (COMPUTED_TAG_WIDTH > 0) ? COMPUTED_TAG_WIDTH : 1;
+
+    initial begin
+        if (WAYS != 1 && WAYS != 2 && WAYS != 4) begin
+            $fatal(1,
+                "CACHE_PARAMETER_ERROR WAYS must be 1, 2, or 4");
+        end else if (TAG_PARITY_ENABLE != 0 && TAG_PARITY_ENABLE != 1) begin
+            $fatal(1,
+                "CACHE_PARAMETER_ERROR TAG_PARITY_ENABLE must be 0 or 1");
+        end else if (LINE_BYTES != 32) begin
+            $fatal(1,
+                "CACHE_PARAMETER_ERROR LINE_BYTES must be 32");
+        end else if (!is_power_of_two(CACHE_BYTES)) begin
+            $fatal(1,
+                "CACHE_PARAMETER_ERROR CACHE_BYTES must be a power of two");
+        end else if ((CACHE_BYTES % (LINE_BYTES * WAYS)) != 0) begin
+            $fatal(1,
+                "CACHE_PARAMETER_ERROR cache geometry is not divisible");
+        end else if (SETS < 2 || !is_power_of_two(SETS)) begin
+            $fatal(1,
+                "CACHE_PARAMETER_ERROR SETS must be a power of two >= 2");
+        end else if (COMPUTED_TAG_WIDTH <= 0) begin
+            $fatal(1,
+                "CACHE_PARAMETER_ERROR ADDR_WIDTH leaves no tag bits");
+        end
+    end
 
     wire [WAYS*TAG_WIDTH-1:0] tag_lookup_tags;
     wire [WAYS-1:0]           tag_lookup_valid;
