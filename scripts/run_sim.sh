@@ -10,6 +10,12 @@ test_file="${TEST:-tb/tests/${top}.sv}"
 seed="${SEED:-1}"
 wave="${WAVE:-build/${top}.vcd}"
 output="build/${top}.vvp"
+params="${PARAMS:-}"
+param_args=()
+
+if [[ -n "$params" ]]; then
+    read -r -a param_args <<< "$params"
+fi
 
 if [[ ! -f "$test_file" ]]; then
     printf 'Testbench top not found: %s\n' "$test_file" >&2
@@ -19,7 +25,7 @@ if [[ ! -f "$test_file" ]]; then
 fi
 
 mapfile -t rtl_sources < <(
-    find rtl/cache rtl/ecc -type f -name '*.v' -print | sort
+    find rtl/cache -type f -name '*.v' -print | sort
 )
 mapfile -t common_sources < <(
     find tb/common tb/models -type f \
@@ -27,7 +33,7 @@ mapfile -t common_sources < <(
 )
 
 if ((${#rtl_sources[@]} == 0)); then
-    printf 'No Verilog RTL sources were found under rtl/cache or rtl/ecc.\n' >&2
+    printf 'No Verilog RTL sources were found under rtl/cache.\n' >&2
     exit 2
 fi
 
@@ -42,9 +48,9 @@ iverilog \
     -Wimplicit \
     -s "$top" \
     -o "$output" \
+    "${param_args[@]}" \
     "${rtl_sources[@]}" \
     "${common_sources[@]}" \
     "$test_file"
 
 vvp "$output" "+SEED=${seed}" "+VCD=${wave}"
-

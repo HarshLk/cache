@@ -4,30 +4,38 @@ TOP ?= tb_smoke
 TEST ?= tb/tests/$(TOP).sv
 SEED ?= 1
 WAVE ?= build/$(TOP).vcd
+PARAMS ?=
+SEEDS ?= 1 17 20260802
 
 .DEFAULT_GOAL := help
 
-.PHONY: help tools sim wave list clean
+.PHONY: help tools sim regression wave list clean
 
 help:
 	@printf '%s\n' \
 		"Cache controller development targets:" \
 		"  make tools                         Check Icarus, vvp, and GTKWave" \
 		"  make sim TOP=<top> TEST=<file>     Compile and run one test" \
+		"  make regression                    Run focused and 1/2/4-way tests" \
 		"  make wave WAVE=<file.vcd>          Open a generated waveform" \
 		"  make list                          List current RTL and testbench sources" \
 		"  make clean                         Remove generated outputs" \
 		"" \
 		"Optional simulation variables:" \
 		"  SEED=<integer>                     Reproducible random seed (default: 1)" \
-		"  WAVE=<path.vcd>                    VCD output path"
+		"  WAVE=<path.vcd>                    VCD output path" \
+		"  PARAMS='<iverilog -P options>'      Top-level parameter overrides"
 
 tools:
 	@./scripts/check_tools.sh
 
 sim: tools
 	@TOP="$(TOP)" TEST="$(TEST)" SEED="$(SEED)" WAVE="$(WAVE)" \
+		PARAMS="$(PARAMS)" \
 		./scripts/run_sim.sh
+
+regression: tools
+	@SEEDS="$(SEEDS)" ./scripts/run_regression.sh
 
 wave:
 	@test -f "$(WAVE)" || { \
@@ -42,4 +50,3 @@ list:
 clean:
 	@find build -mindepth 1 -maxdepth 1 ! -name '.gitkeep' -delete
 	@find reports -mindepth 1 -maxdepth 1 ! -name '.gitkeep' -delete
-

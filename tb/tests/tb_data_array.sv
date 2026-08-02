@@ -5,7 +5,7 @@ module tb_data_array;
     localparam SETS              = 4;
     localparam WAYS              = 4;
     localparam WORDS_PER_LINE    = 4;
-    localparam STORED_WORD_WIDTH = 16;
+    localparam WORD_WIDTH        = 32;
     localparam SET_INDEX_WIDTH   = 2;
     localparam WORD_INDEX_WIDTH  = 2;
     localparam ENTRIES           = SETS * WAYS * WORDS_PER_LINE;
@@ -16,14 +16,14 @@ module tb_data_array;
     reg  [SET_INDEX_WIDTH-1:0]        read_set;
     reg  [WAYS-1:0]                   read_way;
     reg  [WORD_INDEX_WIDTH-1:0]       read_word;
-    wire [STORED_WORD_WIDTH-1:0]      read_data;
+    wire [WORD_WIDTH-1:0]             read_data;
     reg                               write_en;
     reg  [SET_INDEX_WIDTH-1:0]        write_set;
     reg  [WAYS-1:0]                   write_way;
     reg  [WORD_INDEX_WIDTH-1:0]       write_word;
-    reg  [STORED_WORD_WIDTH-1:0]      write_data;
+    reg  [WORD_WIDTH-1:0]             write_data;
 
-    reg [STORED_WORD_WIDTH-1:0] ref_data
+    reg [WORD_WIDTH-1:0] ref_data
         [0:SETS-1][0:WAYS-1][0:WORDS_PER_LINE-1];
     reg ref_known [0:SETS-1][0:WAYS-1][0:WORDS_PER_LINE-1];
 
@@ -54,7 +54,6 @@ module tb_data_array;
         .SETS(SETS),
         .WAYS(WAYS),
         .WORDS_PER_LINE(WORDS_PER_LINE),
-        .STORED_WORD_WIDTH(STORED_WORD_WIDTH),
         .SET_INDEX_WIDTH(SET_INDEX_WIDTH),
         .WORD_INDEX_WIDTH(WORD_INDEX_WIDTH)
     ) dut (
@@ -114,7 +113,7 @@ module tb_data_array;
         input integer set_number;
         input integer way_number;
         input integer word_number;
-        input [STORED_WORD_WIDTH-1:0] data_value;
+        input [WORD_WIDTH-1:0] data_value;
         begin
             @(negedge clk);
             read_en    = 1'b0;
@@ -166,7 +165,7 @@ module tb_data_array;
         input integer write_set_number;
         input integer write_way_number;
         input integer write_word_number;
-        input [STORED_WORD_WIDTH-1:0] data_value;
+        input [WORD_WIDTH-1:0] data_value;
         begin
             if (read_set_number == write_set_number &&
                 read_way_number == write_way_number &&
@@ -212,7 +211,7 @@ module tb_data_array;
         input integer known_set;
         input integer known_way;
         input integer known_word;
-        reg [STORED_WORD_WIDTH-1:0] held_data;
+        reg [WORD_WIDTH-1:0] held_data;
         begin
             read_location(known_set, known_way, known_word);
             held_data = read_data;
@@ -288,7 +287,7 @@ module tb_data_array;
         write_set      = {SET_INDEX_WIDTH{1'b0}};
         write_way      = {WAYS{1'b0}};
         write_word     = {WORD_INDEX_WIDTH{1'b0}};
-        write_data     = {STORED_WORD_WIDTH{1'b0}};
+        write_data     = {WORD_WIDTH{1'b0}};
         write_coverage = {ENTRIES{1'b0}};
         read_coverage  = {ENTRIES{1'b0}};
         test_count     = 0;
@@ -299,7 +298,7 @@ module tb_data_array;
                 for (word_index = 0; word_index < WORDS_PER_LINE;
                      word_index = word_index + 1) begin
                     ref_data[set_index][way_index][word_index]
-                        = {STORED_WORD_WIDTH{1'b0}};
+                        = {WORD_WIDTH{1'b0}};
                     ref_known[set_index][way_index][word_index] = 1'b0;
                 end
             end

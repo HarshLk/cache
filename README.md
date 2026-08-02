@@ -1,20 +1,33 @@
-# Set-Associative Cache Controller with SECDED ECC
+# Configurable Set-Associative Write-Back Cache
 
-A modular Verilog implementation of a blocking, parameterized cache controller
-with write-back allocation, pseudo-LRU replacement, per-word SECDED ECC, and
-tag parity. The project begins with portable simulation using Icarus Verilog
-and GTKWave, then moves to implementation on a Zynq-7000 FPGA using AMD Vivado.
+A modular Verilog implementation of a blocking, parameterized cache with
+write-back/write-allocate behavior, tree pseudo-LRU replacement, and even
+parity protection for tags. The core is verified with Icarus Verilog and
+GTKWave and is intended for later implementation on a Zynq-7000 FPGA with
+AMD Vivado.
 
-The design is intentionally scoped as an undergraduate RTL project. It favors
-complete behavior, strong verification, reproducible results, and clear design
-tradeoffs over additional architectural features.
+The scope is deliberately appropriate for an undergraduate resume project:
+the emphasis is complete behavior, focused modules, reproducible verification,
+and measured FPGA results rather than additional cache features.
 
-## Status
+## Current Status
 
-Repository scaffolding and the detailed specification are complete. RTL and
-testbench implementation have not started.
+The non-ECC cache datapath is integrated and tested. Implemented components
+include:
 
-## Core Configuration
+- Synchronous tag and 32-bit data arrays
+- Parity-aware tag comparator
+- Direct-mapped, 2-way, and 4-way replacement logic
+- Writeback buffer and blocking cache controller
+- Variable-latency lower-memory model
+- Processor-visible reference scoreboard
+- Directed and randomized unit and integration tests
+
+Tag parity remains part of the design. Per-word SECDED was intentionally
+removed so the project has one complete, explainable data path and no unused
+codec interfaces.
+
+## Default Configuration
 
 | Property | Default |
 |---|---:|
@@ -24,135 +37,106 @@ testbench implementation have not started.
 | Processor data width | 32 bits |
 | Write policy | Write-back, write-allocate |
 | Replacement | Tree pseudo-LRU |
-| Data protection | SECDED Hamming `(39,32)` |
 | Tag protection | Even parity |
 | Outstanding requests | 1 |
 
-Supported associativities are direct-mapped, 2-way, and 4-way. The processor
-interface accepts aligned 32-bit reads and writes.
+Supported associativities are 1, 2, and 4 ways. Processor requests must be
+aligned 32-bit reads or writes. The lower-memory interface transfers complete
+256-bit cache lines.
 
 ## Scope
 
-The project includes:
+The project includes blocking request/response handling, invalid-way-first
+victim selection, dirty-line writeback, bounded memory stalls, response
+backpressure, tag-parity fault handling, lower-memory error handling, and
+self-checking randomized tests.
 
-- A blocking cache controller with explicit valid/ready interfaces
-- Invalid-way-first victim selection and pseudo-LRU replacement
-- Dirty-line writeback before refill
-- Single-bit correction and double-bit detection
-- Safe clean/dirty policies for data and tag failures
-- Deterministic and randomized self-checking tests
-- Fault injection and portable coverage counters
-- Reproducible FPGA resource, timing, and power comparisons
-- A deterministic hardware self-test on a Zynq-7000 device
+It excludes MSHRs, hit-under-miss behavior, coherence, unaligned accesses,
+partial writes, AXI integration, and data ECC.
 
-It deliberately excludes MSHRs, hit-under-miss behavior, coherence, unaligned
-accesses, partial writes, AXI cache integration, and background scrubbing.
+## Tools
 
-## Tool Flow
-
-### Current: RTL verification
+Current RTL verification uses:
 
 - Verilog-2001 for synthesizable RTL
-- Icarus Verilog with `-g2012` for compilation
-- `vvp` for simulation
-- GTKWave for VCD inspection
-- Make and shell scripts for reproducible regressions
+- Icarus Verilog and `vvp` for simulation
+- GTKWave and VCD files for waveform inspection
+- `svlint` plus compiler warnings for static checks
+- Make and shell scripts for reproducible runs
 
-The testbench uses an Icarus-compatible SystemVerilog subset. Portable
-procedural checks and explicit coverage counters are used instead of depending
-on unsupported UVM, covergroups, or full concurrent SVA.
-
-### Later: FPGA implementation
-
-- AMD Vivado synthesis and implementation
-- Post-route utilization and timing reports
-- Activity-informed FPGA power estimation
-- Zynq-7000 programmable-logic demonstration
-- Optional Vivado ILA visibility
-
-The default target is `xc7z020clg400-1`. Board-specific constraints will be
-added when the exact development board is selected.
+The testbench uses an Icarus-compatible SystemVerilog subset. The later FPGA
+flow uses AMD Vivado synthesis, implementation, timing, utilization, and power
+reports for a Zynq-7000 target.
 
 ## Repository Layout
 
 ```text
 .
-|-- rtl/
-|   |-- cache/          Cache controller, arrays, replacement, and integration
-|   `-- ecc/            SECDED encoder and decoder
-|-- tb/
-|   |-- common/         Driver, scoreboard, checkers, and coverage tracking
-|   |-- models/         Backing-memory and other reusable models
-|   `-- tests/          Separate directed and randomized test tops
-|-- fpga/
-|   |-- rtl/            Zynq demonstration wrapper and self-test logic
-|   |-- constraints/    Board and timing constraints
-|   `-- tcl/            Vivado batch implementation scripts
-|-- scripts/            Portable local workflow helpers
-|-- docs/               Architecture, verification, and results documents
+|-- rtl/cache/          Core cache RTL and structural integration
+|-- tb/common/          Reusable processor-visible checking infrastructure
+|-- tb/models/          Variable-latency lower-memory model
+|-- tb/tests/           Directed and randomized test tops
+|-- fpga/rtl/           Planned Zynq wrapper and hardware self-test
+|-- fpga/constraints/   Planned board and timing constraints
+|-- fpga/tcl/           Planned reproducible Vivado scripts
+|-- scripts/            Local workflow helpers
+|-- docs/               Architecture and project plan
 |-- build/              Ignored simulator outputs and waveforms
-`-- reports/            Ignored generated regression and FPGA reports
+`-- reports/            Ignored regression and FPGA reports
 ```
 
-## Modularity Rules
+Production RTL keeps one synthesizable module per file. `cache_top.v` is the
+structural boundary; board-specific logic stays outside `rtl/`.
 
-- Keep one synthesizable module per Verilog file.
-- Keep `cache_top.v` as structural integration rather than a monolithic module.
-- Separate the controller, arrays, tag comparison, replacement policy,
-  writeback storage, encoder, and decoder.
-- Keep reusable testbench infrastructure independent from individual tests.
-- Keep board-specific logic outside the core `rtl/` tree.
-- Select supported cache configurations through parameters, not copied source
-  variants.
-- Keep generated files out of source directories.
+## Local Verification
 
-## Local Workflow
-
-Check the required local tools:
+Check installed tools:
 
 ```bash
 make tools
 ```
 
-After a test has been implemented, compile and run it with:
+Run a test:
 
 ```bash
-make sim TEST=tb/tests/tb_smoke.sv TOP=tb_smoke
+make sim TOP=tb_smoke TEST=tb/tests/tb_smoke.sv SEED=1
 ```
 
-Open its waveform with:
+Run the complete regression:
+
+```bash
+make regression
+```
+
+Override associativity for the integrated smoke test:
+
+```bash
+make sim TOP=tb_smoke TEST=tb/tests/tb_smoke.sv \
+  PARAMS=-Ptb_smoke.WAYS=2 SEED=2
+```
+
+Open a generated waveform:
 
 ```bash
 make wave WAVE=build/tb_smoke.vcd
 ```
 
-Remove generated outputs:
+Randomized tests print their seed so failures can be replayed.
 
-```bash
-make clean
-```
+## Remaining Work
 
-Randomized tests must print their seed so failures can be replayed.
+1. Strengthen integration fault injection and randomized cache regression.
+2. Add reproducible multi-configuration regression summaries.
+3. Create the Zynq-7000 wrapper, deterministic hardware self-test, constraints,
+   and batch Vivado flow.
+4. Record post-route utilization, timing, and power results.
 
-## Planned Development
+The frozen interfaces and timing contract are in
+[docs/architecture.md](docs/architecture.md). The full remaining workflow is
+in [docs/project_plan.md](docs/project_plan.md).
 
-1. Implement and unit-test the SECDED encoder and decoder.
-2. Implement cache metadata, data storage, comparison, and pseudo-LRU modules.
-3. Integrate the blocking controller and line-memory interface.
-4. Complete directed, randomized, writeback, and fault-injection regressions.
-5. Run the four-configuration Vivado comparison.
-6. Implement the deterministic Zynq-7000 hardware demonstration.
-7. Publish measured results and final resume bullets.
+## Version Control
 
-## Documentation
-
-The complete architecture, interfaces, error policies, verification plan,
-Vivado methodology, and Zynq implementation plan are in
-[docs/project_plan.md](docs/project_plan.md).
-
-## Version-Control Practice
-
-Changes are committed in small, reviewable units. RTL modules, their tests,
-build tooling, documentation changes, and generated-result summaries should be
-committed separately whenever they represent independent behavior.
-
+Changes are kept in small commits. A behaviorally complete RTL module and its
+focused test belong together; documentation, build tooling, and generated
+result summaries remain separate where practical.

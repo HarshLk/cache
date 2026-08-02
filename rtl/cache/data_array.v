@@ -4,7 +4,6 @@ module data_array #(
     parameter SETS              = 128,
     parameter WAYS              = 4,
     parameter WORDS_PER_LINE    = 8,
-    parameter STORED_WORD_WIDTH = 39,
     parameter SET_INDEX_WIDTH   = 7,
     parameter WORD_INDEX_WIDTH  = 3
 ) (
@@ -14,18 +13,18 @@ module data_array #(
     input  wire [SET_INDEX_WIDTH-1:0]        read_set,
     input  wire [WAYS-1:0]                   read_way,
     input  wire [WORD_INDEX_WIDTH-1:0]       read_word,
-    output reg  [STORED_WORD_WIDTH-1:0]      read_data,
+    output reg  [31:0]                       read_data,
 
     input  wire                              write_en,
     input  wire [SET_INDEX_WIDTH-1:0]        write_set,
     input  wire [WAYS-1:0]                   write_way,
     input  wire [WORD_INDEX_WIDTH-1:0]       write_word,
-    input  wire [STORED_WORD_WIDTH-1:0]      write_data
+    input  wire [31:0]                       write_data
 );
 
     localparam ENTRIES = SETS * WAYS * WORDS_PER_LINE;
 
-    reg [STORED_WORD_WIDTH-1:0] data_mem [0:ENTRIES-1];
+    reg [31:0] data_mem [0:ENTRIES-1];
 
     integer address_way;
     integer read_address;
