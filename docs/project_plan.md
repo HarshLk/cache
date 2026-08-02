@@ -70,6 +70,7 @@ small, integrated integrity feature with clear behavior and measurable cost.
 - [x] Dedicated integration fault-injection coverage for tag parity
 - [ ] Broader randomized full-cache regression across configurations and seeds
 - [x] Machine-readable CSV/JSONL regression summaries
+- [x] 4-way parity-disabled integration comparison
 - [ ] Archived waveform audit
 - [ ] Zynq-7000 wrapper and hardware self-test
 - [ ] Board constraints and reproducible Vivado batch flow
@@ -362,8 +363,8 @@ lower-memory errors.
 
 - [x] Add explicit tag-parity corruption at integration level.
 - Expand randomized traffic and multi-seed automation.
-- Run 1/2/4-way parity-enabled regressions.
-- Run a 4-way parity-disabled comparison.
+- [x] Run 1/2/4-way parity-enabled regressions.
+- [x] Run a 4-way parity-disabled comparison.
 - [x] Generate concise CSV and JSONL regression summaries.
 - Archive waveform-audit evidence.
 

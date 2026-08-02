@@ -125,6 +125,12 @@ for ways in 1 2 4; do
     done
 done
 
+for seed in "${seeds[@]}"; do
+    run_case \
+        tb_smoke 4 0 "$seed" \
+        "-Ptb_smoke.WAYS=4 -Ptb_smoke.TAG_PARITY_ENABLE=0"
+done
+
 printf 'REGRESSION_SUMMARY cases=%d pass=%d fail=%d csv=%s jsonl=%s\n' \
     "$case_count" "$pass_count" "$fail_count" \
     "$summary_csv" "$summary_jsonl"
@@ -133,4 +139,5 @@ if ((fail_count != 0)); then
     exit 1
 fi
 
-printf 'REGRESSION_PASS seeds=%s ways=1,2,4\n' "${seeds[*]}"
+printf 'REGRESSION_PASS seeds=%s parity_on_ways=1,2,4 parity_off_ways=4\n' \
+    "${seeds[*]}"

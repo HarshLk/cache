@@ -126,6 +126,15 @@ make sim TOP=tb_smoke TEST=tb/tests/tb_smoke.sv \
   PARAMS=-Ptb_smoke.WAYS=2 SEED=2
 ```
 
+Run the 4-way parity-disabled PPA comparison configuration directly with:
+
+```bash
+make sim TOP=tb_smoke TEST=tb/tests/tb_smoke.sv \
+  PARAMS="-Ptb_smoke.WAYS=4 -Ptb_smoke.TAG_PARITY_ENABLE=0" SEED=2
+```
+
+The full regression includes this configuration automatically.
+
 Open a generated waveform:
 
 ```bash

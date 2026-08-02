@@ -1,7 +1,8 @@
 `timescale 1ns/1ps
 
 module tb_smoke #(
-    parameter WAYS = 4
+    parameter WAYS              = 4,
+    parameter TAG_PARITY_ENABLE = 1
 );
 
     localparam ADDR_WIDTH      = 16;
@@ -83,7 +84,7 @@ module tb_smoke #(
         .CACHE_BYTES(CACHE_BYTES),
         .LINE_BYTES(LINE_BYTES),
         .WAYS(WAYS),
-        .TAG_PARITY_ENABLE(1)
+        .TAG_PARITY_ENABLE(TAG_PARITY_ENABLE)
     ) dut (
         .clk(clk),
         .reset_n(reset_n),
@@ -525,22 +526,37 @@ module tb_smoke #(
         reads_before = memory_read_count;
         writes_before = memory_write_count;
         flip_tag_parity(0, 0);
-        run_request_with_flags(1'b0, 16'h000c, 32'b0, 32'b0,
-            1'b1, 1'b0, 2);
+        if (TAG_PARITY_ENABLE != 0) begin
+            run_request_with_flags(1'b0, 16'h000c, 32'b0, 32'b0,
+                1'b1, 1'b0, 2);
+        end else begin
+            run_request(1'b0, 16'h000c, 32'b0,
+                architectural_memory[address_word_index(16'h000c)],
+                1'b0, 2);
+        end
         if (memory_read_count != reads_before ||
             memory_write_count != writes_before) begin
             $fatal(1, "Clean tag-parity fault accessed lower memory");
         end
-        if (dut.tag_array_inst.valid_mem[0] ||
-            dut.tag_array_inst.dirty_mem[0]) begin
-            $fatal(1, "Clean tag-parity fault was not invalidated");
-        end
-
-        run_request(1'b0, 16'h000c, 32'b0,
-            architectural_memory[address_word_index(16'h000c)],
-            1'b0, 0);
-        if (memory_read_count != reads_before + 1) begin
-            $fatal(1, "Read after clean tag fault did not refill the line");
+        if (TAG_PARITY_ENABLE != 0) begin
+            if (dut.tag_array_inst.valid_mem[0] ||
+                dut.tag_array_inst.dirty_mem[0]) begin
+                $fatal(1, "Clean tag-parity fault was not invalidated");
+            end
+            run_request(1'b0, 16'h000c, 32'b0,
+                architectural_memory[address_word_index(16'h000c)],
+                1'b0, 0);
+            if (memory_read_count != reads_before + 1) begin
+                $fatal(1,
+                    "Read after clean tag fault did not refill the line");
+            end
+        end else begin
+            if (!dut.tag_array_inst.valid_mem[0] ||
+                dut.tag_array_inst.dirty_mem[0]) begin
+                $fatal(1,
+                    "Parity-disabled clean line metadata changed");
+            end
+            flip_tag_parity(0, 0);
         end
 
         run_request(1'b1, 16'h000c, 32'ha5a55a5a,
@@ -552,8 +568,13 @@ module tb_smoke #(
         reads_before = memory_read_count;
         writes_before = memory_write_count;
         flip_tag_parity(0, 0);
-        run_request_with_flags(1'b0, 16'h000c, 32'b0, 32'b0,
-            1'b1, 1'b1, 3);
+        if (TAG_PARITY_ENABLE != 0) begin
+            run_request_with_flags(1'b0, 16'h000c, 32'b0, 32'b0,
+                1'b1, 1'b1, 3);
+        end else begin
+            run_request(1'b0, 16'h000c, 32'b0, 32'ha5a55a5a,
+                1'b0, 3);
+        end
         if (memory_read_count != reads_before ||
             memory_write_count != writes_before) begin
             $fatal(1, "Dirty tag-parity fault accessed lower memory");
@@ -665,9 +686,10 @@ module tb_smoke #(
         end
 
         $display(
-            "TEST_PASS tb_smoke seed=%0d ways=%0d requests=%0d reads=%0d writes=%0d errors=%0d mem_reads=%0d mem_writes=%0d",
+            "TEST_PASS tb_smoke seed=%0d ways=%0d tag_parity=%0d requests=%0d reads=%0d writes=%0d errors=%0d mem_reads=%0d mem_writes=%0d",
             seed,
             WAYS,
+            TAG_PARITY_ENABLE,
             scoreboard_requests,
             scoreboard_reads,
             scoreboard_writes,
