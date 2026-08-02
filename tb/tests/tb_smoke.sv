@@ -292,11 +292,12 @@ module tb_smoke #(
         end
     endtask
 
-    task run_request;
+    task run_request_with_flags;
         input                  request_write_value;
         input [ADDR_WIDTH-1:0] request_address_value;
         input [31:0]           request_data_value;
         input [31:0]           expected_read_data;
+        input                  expected_tag_error;
         input                  expected_fatal_error;
         input integer          response_stall_cycles;
         integer                timeout_cycles;
@@ -338,16 +339,18 @@ module tb_smoke #(
                 end
             end
 
-            if (resp_tag_parity_err ||
+            if (resp_tag_parity_err !== expected_tag_error ||
                 resp_fatal_err !== expected_fatal_error) begin
                 $fatal(1,
-                    "Response flags mismatch addr=%h tag=%b fatal=%b/%b",
+                    "Response flags mismatch addr=%h tag=%b/%b fatal=%b/%b",
                     request_address_value,
                     resp_tag_parity_err,
+                    expected_tag_error,
                     resp_fatal_err,
                     expected_fatal_error);
             end
-            if (!request_write_value && !expected_fatal_error &&
+            if (!request_write_value && !expected_tag_error &&
+                !expected_fatal_error &&
                 resp_rdata !== expected_read_data) begin
                 $fatal(1,
                     "Read mismatch addr=%h expected=%h actual=%h",
@@ -372,11 +375,45 @@ module tb_smoke #(
             @(negedge clk);
             resp_ready = 1'b0;
 
-            if (request_write_value && !expected_fatal_error) begin
+            if (request_write_value && !expected_tag_error &&
+                !expected_fatal_error) begin
                 architectural_memory[
                     address_word_index(request_address_value)
                 ] = request_data_value;
             end
+        end
+    endtask
+
+    task run_request;
+        input                  request_write_value;
+        input [ADDR_WIDTH-1:0] request_address_value;
+        input [31:0]           request_data_value;
+        input [31:0]           expected_read_data;
+        input                  expected_fatal_error;
+        input integer          response_stall_cycles;
+        begin
+            run_request_with_flags(
+                request_write_value,
+                request_address_value,
+                request_data_value,
+                expected_read_data,
+                1'b0,
+                expected_fatal_error,
+                response_stall_cycles
+            );
+        end
+    endtask
+
+    task flip_tag_parity;
+        input integer set_number;
+        input integer way_number;
+        integer       entry_number;
+        begin
+            entry_number = (set_number * WAYS) + way_number;
+            @(negedge clk);
+            dut.tag_array_inst.parity_mem[entry_number] =
+                ~dut.tag_array_inst.parity_mem[entry_number];
+            #1;
         end
     endtask
 
@@ -481,8 +518,52 @@ module tb_smoke #(
             $fatal(1, "Read hit accessed lower memory");
         end
 
+        if (!dut.tag_array_inst.valid_mem[0] ||
+            dut.tag_array_inst.dirty_mem[0]) begin
+            $fatal(1, "Clean tag-parity setup metadata was incorrect");
+        end
+        reads_before = memory_read_count;
+        writes_before = memory_write_count;
+        flip_tag_parity(0, 0);
+        run_request_with_flags(1'b0, 16'h000c, 32'b0, 32'b0,
+            1'b1, 1'b0, 2);
+        if (memory_read_count != reads_before ||
+            memory_write_count != writes_before) begin
+            $fatal(1, "Clean tag-parity fault accessed lower memory");
+        end
+        if (dut.tag_array_inst.valid_mem[0] ||
+            dut.tag_array_inst.dirty_mem[0]) begin
+            $fatal(1, "Clean tag-parity fault was not invalidated");
+        end
+
+        run_request(1'b0, 16'h000c, 32'b0,
+            architectural_memory[address_word_index(16'h000c)],
+            1'b0, 0);
+        if (memory_read_count != reads_before + 1) begin
+            $fatal(1, "Read after clean tag fault did not refill the line");
+        end
+
         run_request(1'b1, 16'h000c, 32'ha5a55a5a,
             32'b0, 1'b0, 2);
+        if (!dut.tag_array_inst.valid_mem[0] ||
+            !dut.tag_array_inst.dirty_mem[0]) begin
+            $fatal(1, "Dirty tag-parity setup metadata was incorrect");
+        end
+        reads_before = memory_read_count;
+        writes_before = memory_write_count;
+        flip_tag_parity(0, 0);
+        run_request_with_flags(1'b0, 16'h000c, 32'b0, 32'b0,
+            1'b1, 1'b1, 3);
+        if (memory_read_count != reads_before ||
+            memory_write_count != writes_before) begin
+            $fatal(1, "Dirty tag-parity fault accessed lower memory");
+        end
+        if (!dut.tag_array_inst.valid_mem[0] ||
+            !dut.tag_array_inst.dirty_mem[0]) begin
+            $fatal(1, "Dirty tag-parity fault did not preserve the line");
+        end
+        flip_tag_parity(0, 0);
+
         run_request(1'b0, 16'h000c, 32'b0,
             32'ha5a55a5a, 1'b0, 0);
 
