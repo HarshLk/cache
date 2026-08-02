@@ -58,6 +58,7 @@ run_case() {
     local tag_parity="$3"
     local seed="$4"
     local params="$5"
+    local case_suffix="${6:-}"
     local case_name="${test_name}_seed${seed}"
     local status="FAIL"
     local simulator_status=0
@@ -66,6 +67,9 @@ run_case() {
 
     if [[ "$ways" != "NA" ]]; then
         case_name="${test_name}_ways${ways}_parity${tag_parity}_seed${seed}"
+    fi
+    if [[ -n "$case_suffix" ]]; then
+        case_name="${case_name}_${case_suffix}"
     fi
 
     log_path="${log_dir}/${case_name}.log"
@@ -131,6 +135,22 @@ for seed in "${seeds[@]}"; do
         "-Ptb_smoke.WAYS=4 -Ptb_smoke.TAG_PARITY_ENABLE=0"
 done
 
+for ways in 1 2 4; do
+    for seed in "${seeds[@]}"; do
+        run_case \
+            tb_smoke "$ways" 1 "$seed" \
+            "-Ptb_smoke.WAYS=${ways} -Ptb_smoke.CACHE_BYTES=16384 -Ptb_smoke.MEMORY_LINES=1024" \
+            "cache16k"
+    done
+done
+
+for seed in "${seeds[@]}"; do
+    run_case \
+        tb_smoke 4 0 "$seed" \
+        "-Ptb_smoke.WAYS=4 -Ptb_smoke.TAG_PARITY_ENABLE=0 -Ptb_smoke.CACHE_BYTES=16384 -Ptb_smoke.MEMORY_LINES=1024" \
+        "cache16k"
+done
+
 printf 'REGRESSION_SUMMARY cases=%d pass=%d fail=%d csv=%s jsonl=%s\n' \
     "$case_count" "$pass_count" "$fail_count" \
     "$summary_csv" "$summary_jsonl"
@@ -139,5 +159,5 @@ if ((fail_count != 0)); then
     exit 1
 fi
 
-printf 'REGRESSION_PASS seeds=%s parity_on_ways=1,2,4 parity_off_ways=4\n' \
+printf 'REGRESSION_PASS seeds=%s geometries=small,16KiB parity_on_ways=1,2,4 parity_off_ways=4\n' \
     "${seeds[*]}"
