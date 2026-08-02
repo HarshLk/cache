@@ -25,8 +25,6 @@ module tb_smoke #(
     wire                  resp_valid;
     reg                   resp_ready;
     wire [31:0]           resp_rdata;
-    wire                  resp_correctable_err;
-    wire                  resp_uncorrectable_err;
     wire                  resp_tag_parity_err;
     wire                  resp_fatal_err;
 
@@ -78,14 +76,13 @@ module tb_smoke #(
     reg  [255:0]          held_mem_wdata;
     reg                   held_response;
     reg  [31:0]           held_resp_rdata;
-    reg  [3:0]            held_resp_errors;
+    reg  [1:0]            held_resp_errors;
 
     cache_top #(
         .ADDR_WIDTH(ADDR_WIDTH),
         .CACHE_BYTES(CACHE_BYTES),
         .LINE_BYTES(LINE_BYTES),
         .WAYS(WAYS),
-        .ECC_ENABLE(0),
         .TAG_PARITY_ENABLE(1)
     ) dut (
         .clk(clk),
@@ -98,8 +95,6 @@ module tb_smoke #(
         .resp_valid(resp_valid),
         .resp_ready(resp_ready),
         .resp_rdata(resp_rdata),
-        .resp_correctable_err(resp_correctable_err),
-        .resp_uncorrectable_err(resp_uncorrectable_err),
         .resp_tag_parity_err(resp_tag_parity_err),
         .resp_fatal_err(resp_fatal_err),
         .mem_req_valid(mem_req_valid),
@@ -151,8 +146,6 @@ module tb_smoke #(
         .resp_valid(resp_valid),
         .resp_ready(resp_ready),
         .resp_rdata(resp_rdata),
-        .resp_correctable_err(resp_correctable_err),
-        .resp_uncorrectable_err(resp_uncorrectable_err),
         .resp_tag_parity_err(resp_tag_parity_err),
         .resp_fatal_err(resp_fatal_err),
         .pending_request(scoreboard_pending),
@@ -229,13 +222,10 @@ module tb_smoke #(
                     held_resp_rdata <= resp_rdata;
                     held_resp_errors <= {
                         resp_fatal_err,
-                        resp_tag_parity_err,
-                        resp_uncorrectable_err,
-                        resp_correctable_err
+                        resp_tag_parity_err
                     };
                 end else if (resp_rdata !== held_resp_rdata ||
-                    {resp_fatal_err, resp_tag_parity_err,
-                     resp_uncorrectable_err, resp_correctable_err} !==
+                    {resp_fatal_err, resp_tag_parity_err} !==
                     held_resp_errors) begin
                     $fatal(1, "Processor response changed under backpressure");
                 end
@@ -348,14 +338,11 @@ module tb_smoke #(
                 end
             end
 
-            if (resp_correctable_err || resp_uncorrectable_err ||
-                resp_tag_parity_err ||
+            if (resp_tag_parity_err ||
                 resp_fatal_err !== expected_fatal_error) begin
                 $fatal(1,
-                    "Response flags mismatch addr=%h corr=%b uncorr=%b tag=%b fatal=%b/%b",
+                    "Response flags mismatch addr=%h tag=%b fatal=%b/%b",
                     request_address_value,
-                    resp_correctable_err,
-                    resp_uncorrectable_err,
                     resp_tag_parity_err,
                     resp_fatal_err,
                     expected_fatal_error);

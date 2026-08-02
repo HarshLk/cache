@@ -8,8 +8,6 @@ module cache_controller #(
     parameter TAG_WIDTH          = 20,
     parameter SET_INDEX_WIDTH    = 7,
     parameter WORD_INDEX_WIDTH   = 3,
-    parameter STORED_WORD_WIDTH  = 39,
-    parameter ECC_ENABLE         = 1,
     parameter TAG_PARITY_ENABLE  = 1
 ) (
     input  wire                              clk,
@@ -24,8 +22,6 @@ module cache_controller #(
     output reg                               resp_valid,
     input  wire                              resp_ready,
     output reg  [31:0]                       resp_rdata,
-    output reg                               resp_correctable_err,
-    output reg                               resp_uncorrectable_err,
     output reg                               resp_tag_parity_err,
     output reg                               resp_fatal_err,
 
@@ -72,21 +68,13 @@ module cache_controller #(
     output reg  [SET_INDEX_WIDTH-1:0]        data_read_set,
     output reg  [WAYS-1:0]                   data_read_way,
     output reg  [WORD_INDEX_WIDTH-1:0]       data_read_word,
-    input  wire [STORED_WORD_WIDTH-1:0]      data_read_data,
+    input  wire [31:0]                       data_read_data,
 
     output reg                               data_write_en,
     output reg  [SET_INDEX_WIDTH-1:0]        data_write_set,
     output reg  [WAYS-1:0]                   data_write_way,
     output reg  [WORD_INDEX_WIDTH-1:0]       data_write_word,
-    output reg  [STORED_WORD_WIDTH-1:0]      data_write_data,
-
-    output reg  [31:0]                       ecc_encode_data,
-    input  wire [38:0]                       ecc_encode_codeword,
-    output reg  [38:0]                       ecc_decode_codeword,
-    input  wire [31:0]                       ecc_decode_data,
-    input  wire [38:0]                       ecc_corrected_codeword,
-    input  wire                              ecc_correctable_error,
-    input  wire                              ecc_uncorrectable_error,
+    output reg  [31:0]                       data_write_data,
 
     output reg                               wb_begin_line,
     output reg  [ADDR_WIDTH-1:0]             wb_line_addr_in,
@@ -134,8 +122,6 @@ module cache_controller #(
     reg [WAYS-1:0]        parity_pending_reg;
 
     reg [31:0] response_data_reg;
-    reg        response_correctable_reg;
-    reg        response_uncorrectable_reg;
     reg        response_tag_parity_reg;
     reg        response_fatal_reg;
 
@@ -175,8 +161,6 @@ module cache_controller #(
         req_ready = 1'b0;
         resp_valid = 1'b0;
         resp_rdata = response_data_reg;
-        resp_correctable_err = response_correctable_reg;
-        resp_uncorrectable_err = response_uncorrectable_reg;
         resp_tag_parity_err = response_tag_parity_reg;
         resp_fatal_err = response_fatal_reg;
 
@@ -230,10 +214,7 @@ module cache_controller #(
         ];
         data_write_way = selected_way_reg;
         data_write_word = request_addr_reg[2 +: WORD_INDEX_WIDTH];
-        data_write_data = {STORED_WORD_WIDTH{1'b0}};
-
-        ecc_encode_data = request_wdata_reg;
-        ecc_decode_codeword = 39'b0;
+        data_write_data = 32'b0;
 
         wb_begin_line = 1'b0;
         wb_line_addr_in = victim_line_addr_reg;
@@ -359,8 +340,6 @@ module cache_controller #(
             refill_buffer <= {LINE_WIDTH{1'b0}};
             parity_pending_reg <= {WAYS{1'b0}};
             response_data_reg <= 32'b0;
-            response_correctable_reg <= 1'b0;
-            response_uncorrectable_reg <= 1'b0;
             response_tag_parity_reg <= 1'b0;
             response_fatal_reg <= 1'b0;
         end else begin
@@ -371,17 +350,9 @@ module cache_controller #(
                         request_addr_reg <= req_addr;
                         request_wdata_reg <= req_wdata;
                         response_data_reg <= 32'b0;
-                        response_correctable_reg <= 1'b0;
-                        response_uncorrectable_reg <= 1'b0;
                         response_tag_parity_reg <= 1'b0;
                         response_fatal_reg <= 1'b0;
-
-                        if (ECC_ENABLE != 0) begin
-                            response_fatal_reg <= 1'b1;
-                            state <= STATE_RESPONSE;
-                        end else begin
-                            state <= STATE_LOOKUP_READ;
-                        end
+                        state <= STATE_LOOKUP_READ;
                     end
                 end
 

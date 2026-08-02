@@ -5,7 +5,6 @@ module cache_top #(
     parameter CACHE_BYTES       = 16384,
     parameter LINE_BYTES        = 32,
     parameter WAYS              = 4,
-    parameter ECC_ENABLE        = 1,
     parameter TAG_PARITY_ENABLE = 1
 ) (
     input  wire                  clk,
@@ -20,8 +19,6 @@ module cache_top #(
     output wire                  resp_valid,
     input  wire                  resp_ready,
     output wire [31:0]           resp_rdata,
-    output wire                  resp_correctable_err,
-    output wire                  resp_uncorrectable_err,
     output wire                  resp_tag_parity_err,
     output wire                  resp_fatal_err,
 
@@ -57,7 +54,6 @@ module cache_top #(
     localparam WORD_INDEX_WIDTH = integer_log2(WORDS_PER_LINE);
     localparam OFFSET_WIDTH = integer_log2(LINE_BYTES);
     localparam TAG_WIDTH = ADDR_WIDTH - SET_INDEX_WIDTH - OFFSET_WIDTH;
-    localparam STORED_WORD_WIDTH = ECC_ENABLE ? 39 : 32;
 
     wire [WAYS*TAG_WIDTH-1:0] tag_lookup_tags;
     wire [WAYS-1:0]           tag_lookup_valid;
@@ -92,20 +88,12 @@ module cache_top #(
     wire [SET_INDEX_WIDTH-1:0]        data_read_set;
     wire [WAYS-1:0]                   data_read_way;
     wire [WORD_INDEX_WIDTH-1:0]       data_read_word;
-    wire [STORED_WORD_WIDTH-1:0]      data_read_data;
+    wire [31:0]                       data_read_data;
     wire                              data_write_en;
     wire [SET_INDEX_WIDTH-1:0]        data_write_set;
     wire [WAYS-1:0]                   data_write_way;
     wire [WORD_INDEX_WIDTH-1:0]       data_write_word;
-    wire [STORED_WORD_WIDTH-1:0]      data_write_data;
-
-    wire [31:0] ecc_encode_data;
-    wire [38:0] ecc_encode_codeword;
-    wire [38:0] ecc_decode_codeword;
-    wire [31:0] ecc_decode_data;
-    wire [38:0] ecc_corrected_codeword;
-    wire        ecc_correctable_error;
-    wire        ecc_uncorrectable_error;
+    wire [31:0]                       data_write_data;
 
     wire                        wb_begin_line;
     wire [ADDR_WIDTH-1:0]       wb_line_addr_in;
@@ -145,7 +133,6 @@ module cache_top #(
         .SETS(SETS),
         .WAYS(WAYS),
         .WORDS_PER_LINE(WORDS_PER_LINE),
-        .STORED_WORD_WIDTH(STORED_WORD_WIDTH),
         .SET_INDEX_WIDTH(SET_INDEX_WIDTH),
         .WORD_INDEX_WIDTH(WORD_INDEX_WIDTH)
     ) data_array_inst (
@@ -193,19 +180,6 @@ module cache_top #(
         .update_way(replacement_update_way)
     );
 
-    hamming_encoder hamming_encoder_inst (
-        .data_in(ecc_encode_data),
-        .codeword_out(ecc_encode_codeword)
-    );
-
-    hamming_decoder hamming_decoder_inst (
-        .codeword_in(ecc_decode_codeword),
-        .data_out(ecc_decode_data),
-        .corrected_codeword(ecc_corrected_codeword),
-        .correctable_error(ecc_correctable_error),
-        .uncorrectable_error(ecc_uncorrectable_error)
-    );
-
     writeback_buffer #(
         .ADDR_WIDTH(ADDR_WIDTH),
         .WORDS_PER_LINE(WORDS_PER_LINE),
@@ -233,8 +207,6 @@ module cache_top #(
         .TAG_WIDTH(TAG_WIDTH),
         .SET_INDEX_WIDTH(SET_INDEX_WIDTH),
         .WORD_INDEX_WIDTH(WORD_INDEX_WIDTH),
-        .STORED_WORD_WIDTH(STORED_WORD_WIDTH),
-        .ECC_ENABLE(ECC_ENABLE),
         .TAG_PARITY_ENABLE(TAG_PARITY_ENABLE)
     ) cache_controller_inst (
         .clk(clk),
@@ -247,8 +219,6 @@ module cache_top #(
         .resp_valid(resp_valid),
         .resp_ready(resp_ready),
         .resp_rdata(resp_rdata),
-        .resp_correctable_err(resp_correctable_err),
-        .resp_uncorrectable_err(resp_uncorrectable_err),
         .resp_tag_parity_err(resp_tag_parity_err),
         .resp_fatal_err(resp_fatal_err),
         .mem_req_valid(mem_req_valid),
@@ -295,13 +265,6 @@ module cache_top #(
         .data_write_way(data_write_way),
         .data_write_word(data_write_word),
         .data_write_data(data_write_data),
-        .ecc_encode_data(ecc_encode_data),
-        .ecc_encode_codeword(ecc_encode_codeword),
-        .ecc_decode_codeword(ecc_decode_codeword),
-        .ecc_decode_data(ecc_decode_data),
-        .ecc_corrected_codeword(ecc_corrected_codeword),
-        .ecc_correctable_error(ecc_correctable_error),
-        .ecc_uncorrectable_error(ecc_uncorrectable_error),
         .wb_begin_line(wb_begin_line),
         .wb_line_addr_in(wb_line_addr_in),
         .wb_word_write_en(wb_word_write_en),

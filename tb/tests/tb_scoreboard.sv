@@ -18,8 +18,6 @@ module tb_scoreboard;
     reg                   resp_valid;
     reg                   resp_ready;
     reg  [31:0]           resp_rdata;
-    reg                   resp_correctable_err;
-    reg                   resp_uncorrectable_err;
     reg                   resp_tag_parity_err;
     reg                   resp_fatal_err;
 
@@ -39,8 +37,6 @@ module tb_scoreboard;
     reg                   bad_resp_valid;
     reg                   bad_resp_ready;
     reg  [31:0]           bad_resp_rdata;
-    reg                   bad_resp_correctable_err;
-    reg                   bad_resp_uncorrectable_err;
     reg                   bad_resp_tag_parity_err;
     reg                   bad_resp_fatal_err;
 
@@ -62,7 +58,6 @@ module tb_scoreboard;
     integer expected_errors;
     reg     selected_write;
     reg     selected_error;
-    reg     selected_correctable;
     reg [31:0] selected_data;
     reg [31:0] inspected_data;
     reg        inspected_valid;
@@ -84,8 +79,6 @@ module tb_scoreboard;
         .resp_valid(resp_valid),
         .resp_ready(resp_ready),
         .resp_rdata(resp_rdata),
-        .resp_correctable_err(resp_correctable_err),
-        .resp_uncorrectable_err(resp_uncorrectable_err),
         .resp_tag_parity_err(resp_tag_parity_err),
         .resp_fatal_err(resp_fatal_err),
         .pending_request(pending_request),
@@ -113,8 +106,6 @@ module tb_scoreboard;
         .resp_valid(bad_resp_valid),
         .resp_ready(bad_resp_ready),
         .resp_rdata(bad_resp_rdata),
-        .resp_correctable_err(bad_resp_correctable_err),
-        .resp_uncorrectable_err(bad_resp_uncorrectable_err),
         .resp_tag_parity_err(bad_resp_tag_parity_err),
         .resp_fatal_err(bad_resp_fatal_err),
         .pending_request(),
@@ -138,8 +129,6 @@ module tb_scoreboard;
             resp_valid                 = 1'b0;
             resp_ready                 = 1'b0;
             resp_rdata                 = 32'b0;
-            resp_correctable_err       = 1'b0;
-            resp_uncorrectable_err     = 1'b0;
             resp_tag_parity_err        = 1'b0;
             resp_fatal_err             = 1'b0;
             bad_req_valid              = 1'b0;
@@ -150,8 +139,6 @@ module tb_scoreboard;
             bad_resp_valid             = 1'b0;
             bad_resp_ready             = 1'b0;
             bad_resp_rdata             = 32'b0;
-            bad_resp_correctable_err   = 1'b0;
-            bad_resp_uncorrectable_err = 1'b0;
             bad_resp_tag_parity_err    = 1'b0;
             bad_resp_fatal_err         = 1'b0;
         end
@@ -173,7 +160,6 @@ module tb_scoreboard;
         input [ADDR_WIDTH-1:0] request_address;
         input [31:0]           request_data;
         input                  response_error;
-        input                  response_correctable;
         input [31:0]           response_data;
         input integer          request_wait_cycles;
         input integer          response_wait_cycles;
@@ -219,8 +205,6 @@ module tb_scoreboard;
             resp_valid = 1'b1;
             resp_ready = 1'b0;
             resp_rdata = response_data;
-            resp_correctable_err = response_correctable;
-            resp_uncorrectable_err = response_error;
             resp_tag_parity_err = 1'b0;
             resp_fatal_err = response_error;
 
@@ -278,8 +262,6 @@ module tb_scoreboard;
             @(negedge clk);
             resp_valid = 1'b0;
             resp_ready = 1'b0;
-            resp_correctable_err = 1'b0;
-            resp_uncorrectable_err = 1'b0;
             resp_fatal_err = 1'b0;
         end
     endtask
@@ -424,13 +406,13 @@ module tb_scoreboard;
         bad_reset_n = 1'b1;
         test_reset_abort();
 
-        run_transaction(1'b0, 16'h0000, 32'b0, 1'b0, 1'b0,
+        run_transaction(1'b0, 16'h0000, 32'b0, 1'b0,
             reference_memory[0], 2, 3);
         expected_requests = expected_requests + 1;
         expected_responses = expected_responses + 1;
         expected_reads = expected_reads + 1;
 
-        run_transaction(1'b1, 16'h0004, 32'hcafebabe, 1'b0, 1'b0,
+        run_transaction(1'b1, 16'h0004, 32'hcafebabe, 1'b0,
             32'b0, 1, 2);
         reference_memory[1] = 32'hcafebabe;
         expected_requests = expected_requests + 1;
@@ -442,13 +424,13 @@ module tb_scoreboard;
             $fatal(1, "Successful write did not update reference memory");
         end
 
-        run_transaction(1'b0, 16'h0004, 32'b0, 1'b0, 1'b1,
+        run_transaction(1'b0, 16'h0004, 32'b0, 1'b0,
             32'hcafebabe, 0, 0);
         expected_requests = expected_requests + 1;
         expected_responses = expected_responses + 1;
         expected_reads = expected_reads + 1;
 
-        run_transaction(1'b1, 16'h0008, 32'hdeadbeef, 1'b1, 1'b0,
+        run_transaction(1'b1, 16'h0008, 32'hdeadbeef, 1'b1,
             32'b0, 0, 1);
         expected_requests = expected_requests + 1;
         expected_responses = expected_responses + 1;
@@ -458,7 +440,7 @@ module tb_scoreboard;
             $fatal(1, "Failed write modified reference memory");
         end
 
-        run_transaction(1'b0, 16'h000c, 32'b0, 1'b1, 1'b0,
+        run_transaction(1'b0, 16'h000c, 32'b0, 1'b1,
             32'hffffffff, 0, 0);
         expected_requests = expected_requests + 1;
         expected_responses = expected_responses + 1;
@@ -470,8 +452,6 @@ module tb_scoreboard;
             selected_word = $urandom_range(0, MEMORY_WORDS-1);
             selected_write = $urandom_range(0, 1);
             selected_error = ($urandom_range(0, 9) == 0);
-            selected_correctable = !selected_write && !selected_error &&
-                ($urandom_range(0, 9) == 0);
             selected_data = $urandom;
             request_stall = $urandom_range(0, 3);
             response_stall = $urandom_range(0, 3);
@@ -481,7 +461,6 @@ module tb_scoreboard;
                 selected_word << 2,
                 selected_data,
                 selected_error,
-                selected_correctable,
                 selected_write ? 32'b0 :
                     reference_memory[selected_word],
                 request_stall,

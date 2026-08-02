@@ -10,7 +10,6 @@ module tb_cache_controller;
     localparam TAG_WIDTH         = 9;
     localparam SET_INDEX_WIDTH   = 2;
     localparam WORD_INDEX_WIDTH  = 3;
-    localparam STORED_WORD_WIDTH = 32;
     localparam WORDS_PER_LINE    = 8;
     localparam MEMORY_LINES      = 64;
     localparam MEMORY_WORDS      = MEMORY_LINES * WORDS_PER_LINE;
@@ -27,8 +26,6 @@ module tb_cache_controller;
     wire                  resp_valid;
     reg                   resp_ready;
     wire [31:0]           resp_rdata;
-    wire                  resp_correctable_err;
-    wire                  resp_uncorrectable_err;
     wire                  resp_tag_parity_err;
     wire                  resp_fatal_err;
 
@@ -74,15 +71,12 @@ module tb_cache_controller;
     wire [SET_INDEX_WIDTH-1:0]        data_read_set;
     wire [WAYS-1:0]                   data_read_way;
     wire [WORD_INDEX_WIDTH-1:0]       data_read_word;
-    reg  [STORED_WORD_WIDTH-1:0]      data_read_data;
+    reg  [31:0]                       data_read_data;
     wire                              data_write_en;
     wire [SET_INDEX_WIDTH-1:0]        data_write_set;
     wire [WAYS-1:0]                   data_write_way;
     wire [WORD_INDEX_WIDTH-1:0]       data_write_word;
-    wire [STORED_WORD_WIDTH-1:0]      data_write_data;
-
-    wire [31:0] ecc_encode_data;
-    wire [38:0] ecc_decode_codeword;
+    wire [31:0]                       data_write_data;
 
     wire                        wb_begin_line;
     wire [ADDR_WIDTH-1:0]       wb_line_addr_in;
@@ -171,8 +165,6 @@ module tb_cache_controller;
         .TAG_WIDTH(TAG_WIDTH),
         .SET_INDEX_WIDTH(SET_INDEX_WIDTH),
         .WORD_INDEX_WIDTH(WORD_INDEX_WIDTH),
-        .STORED_WORD_WIDTH(STORED_WORD_WIDTH),
-        .ECC_ENABLE(0),
         .TAG_PARITY_ENABLE(1)
     ) dut (
         .clk(clk),
@@ -185,8 +177,6 @@ module tb_cache_controller;
         .resp_valid(resp_valid),
         .resp_ready(resp_ready),
         .resp_rdata(resp_rdata),
-        .resp_correctable_err(resp_correctable_err),
-        .resp_uncorrectable_err(resp_uncorrectable_err),
         .resp_tag_parity_err(resp_tag_parity_err),
         .resp_fatal_err(resp_fatal_err),
         .mem_req_valid(mem_req_valid),
@@ -233,13 +223,6 @@ module tb_cache_controller;
         .data_write_way(data_write_way),
         .data_write_word(data_write_word),
         .data_write_data(data_write_data),
-        .ecc_encode_data(ecc_encode_data),
-        .ecc_encode_codeword(39'b0),
-        .ecc_decode_codeword(ecc_decode_codeword),
-        .ecc_decode_data(32'b0),
-        .ecc_corrected_codeword(39'b0),
-        .ecc_correctable_error(1'b0),
-        .ecc_uncorrectable_error(1'b0),
         .wb_begin_line(wb_begin_line),
         .wb_line_addr_in(wb_line_addr_in),
         .wb_word_write_en(wb_word_write_en),
@@ -268,8 +251,6 @@ module tb_cache_controller;
         .resp_valid(resp_valid),
         .resp_ready(resp_ready),
         .resp_rdata(resp_rdata),
-        .resp_correctable_err(resp_correctable_err),
-        .resp_uncorrectable_err(resp_uncorrectable_err),
         .resp_tag_parity_err(resp_tag_parity_err),
         .resp_fatal_err(resp_fatal_err),
         .pending_request(scoreboard_pending),
@@ -428,7 +409,7 @@ module tb_cache_controller;
             tag_lookup_valid <= {WAYS{1'b0}};
             tag_lookup_dirty <= {WAYS{1'b0}};
             tag_lookup_parity <= {WAYS{1'b0}};
-            data_read_data <= {STORED_WORD_WIDTH{1'b0}};
+            data_read_data <= 32'b0;
             wb_line_valid <= 1'b0;
             memory_busy <= 1'b0;
             mem_resp_valid <= 1'b0;
@@ -663,7 +644,7 @@ module tb_cache_controller;
         integer                timeout_cycles;
         integer                stall_cycle;
         reg [31:0]             held_response_data;
-        reg [3:0]              held_response_errors;
+        reg [1:0]              held_response_errors;
         begin
             if (request_address_value[1:0] != 2'b00) begin
                 $fatal(1, "Test attempted unaligned processor request");
@@ -705,13 +686,11 @@ module tb_cache_controller;
                 end
             end
 
-            if (resp_correctable_err || resp_uncorrectable_err ||
-                resp_tag_parity_err !== expected_tag_error ||
+            if (resp_tag_parity_err !== expected_tag_error ||
                 resp_fatal_err !== expected_fatal_error) begin
                 $fatal(1,
-                    "Response flags mismatch addr=%h corr=%b uncorr=%b tag=%b/%b fatal=%b/%b",
+                    "Response flags mismatch addr=%h tag=%b/%b fatal=%b/%b",
                     request_address_value,
-                    resp_correctable_err, resp_uncorrectable_err,
                     resp_tag_parity_err, expected_tag_error,
                     resp_fatal_err, expected_fatal_error);
             end
@@ -728,17 +707,14 @@ module tb_cache_controller;
             held_response_data = resp_rdata;
             held_response_errors = {
                 resp_fatal_err,
-                resp_tag_parity_err,
-                resp_uncorrectable_err,
-                resp_correctable_err
+                resp_tag_parity_err
             };
             for (stall_cycle = 0; stall_cycle < response_stall_cycles;
                  stall_cycle = stall_cycle + 1) begin
                 @(posedge clk);
                 #1;
                 if (!resp_valid || resp_rdata !== held_response_data ||
-                    {resp_fatal_err, resp_tag_parity_err,
-                     resp_uncorrectable_err, resp_correctable_err} !==
+                    {resp_fatal_err, resp_tag_parity_err} !==
                     held_response_errors) begin
                     $fatal(1, "Response changed under backpressure");
                 end

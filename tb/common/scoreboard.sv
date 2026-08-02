@@ -18,8 +18,6 @@ module cache_scoreboard #(
     input  wire                  resp_valid,
     input  wire                  resp_ready,
     input  wire [31:0]           resp_rdata,
-    input  wire                  resp_correctable_err,
-    input  wire                  resp_uncorrectable_err,
     input  wire                  resp_tag_parity_err,
     input  wire                  resp_fatal_err,
 
@@ -179,13 +177,7 @@ module cache_scoreboard #(
                     report_mismatch(
                         "response completed without a pending request");
                 end else begin
-                    hard_error = resp_uncorrectable_err |
-                        resp_tag_parity_err | resp_fatal_err;
-
-                    if (resp_correctable_err && hard_error) begin
-                        report_mismatch(
-                            "correctable error asserted with a hard error");
-                    end
+                    hard_error = resp_tag_parity_err | resp_fatal_err;
 
                     if (pending_address_valid) begin
                         if (hard_error) begin
