@@ -12,8 +12,8 @@ and measured FPGA results rather than additional cache features.
 
 ## Current Status
 
-The non-ECC cache datapath is integrated and tested. Implemented components
-include:
+The complete cache datapath is integrated and simulation-verified. Implemented
+components include:
 
 - Synchronous tag and 32-bit data arrays
 - Parity-aware tag comparator
@@ -22,6 +22,8 @@ include:
 - Variable-latency lower-memory model
 - Processor-visible reference scoreboard
 - Directed and randomized unit and integration tests
+- Fixed-capacity 16 KiB regressions for every supported associativity
+- Explicit validation of supported cache geometry
 
 Tag parity remains part of the design. Per-word SECDED was intentionally
 removed so the project has one complete, explainable data path and no unused
@@ -116,8 +118,8 @@ reports/regression/summary.jsonl
 ```
 
 The records identify the test, associativity, tag-parity setting, seed,
-pass/fail status, log, and VCD. Override the seed list with, for example,
-`make regression SEEDS="1 2 3"`.
+pass/fail status, Git revision, Icarus version, geometry, log, and VCD.
+Override the seed list with, for example, `make regression SEEDS="1 2 3"`.
 
 Override associativity for the integrated smoke test:
 
@@ -141,19 +143,28 @@ Open a generated waveform:
 make wave WAVE=build/tb_smoke.vcd
 ```
 
+Regenerate the documented waveform figures after a regression with:
+
+```bash
+make render-waves
+```
+
 Randomized tests print their seed so failures can be replayed.
 
 ## Remaining Work
 
-1. Strengthen integration fault injection and randomized cache regression.
-2. Add reproducible multi-configuration regression summaries.
-3. Create the Zynq-7000 wrapper, deterministic hardware self-test, constraints,
+1. Create the Zynq-7000 wrapper, deterministic hardware self-test, constraints,
    and batch Vivado flow.
-4. Record post-route utilization, timing, and power results.
+2. Record post-route utilization, timing, and power results.
+3. Program the target board and document the hardware demonstration.
+
+The current published evidence is RTL simulation only. No FPGA frequency,
+resource, power, or hardware-operation claim is made yet.
 
 The frozen interfaces and timing contract are in
 [docs/architecture.md](docs/architecture.md). The full remaining workflow is
-in [docs/project_plan.md](docs/project_plan.md).
+in [docs/project_plan.md](docs/project_plan.md), and measured simulation results
+are summarized in [docs/verification_results.md](docs/verification_results.md).
 
 ## Version Control
 

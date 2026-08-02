@@ -68,10 +68,10 @@ small, integrated integrity feature with clear behavior and measurable cost.
 ### Remaining
 
 - [x] Dedicated integration fault-injection coverage for tag parity
-- [ ] Broader randomized full-cache regression across configurations and seeds
+- [x] Randomized full-cache regression across configurations and seeds
 - [x] Machine-readable CSV/JSONL regression summaries
 - [x] 4-way parity-disabled integration comparison
-- [ ] Archived waveform audit
+- [x] Reproducible waveform figures and documented audit
 - [ ] Zynq-7000 wrapper and hardware self-test
 - [ ] Board constraints and reproducible Vivado batch flow
 - [ ] Post-route utilization, timing, and power measurements
@@ -359,14 +359,14 @@ The controller and structural top implement hits, clean misses, dirty misses,
 refill, writeback, response backpressure, tag-parity policy, and fatal
 lower-memory errors.
 
-### Stage 4: Regression hardening - next
+### Stage 4: Regression hardening - complete
 
 - [x] Add explicit tag-parity corruption at integration level.
-- Expand randomized traffic and multi-seed automation.
+- [x] Expand randomized traffic and multi-seed automation.
 - [x] Run 1/2/4-way parity-enabled regressions.
 - [x] Run a 4-way parity-disabled comparison.
 - [x] Generate concise CSV and JSONL regression summaries.
-- Archive waveform-audit evidence.
+- [x] Archive waveform-audit evidence.
 
 ### Stage 5: FPGA demonstration
 
@@ -377,8 +377,8 @@ lower-memory errors.
 
 ### Stage 6: Final presentation
 
-- Summarize architecture, verification, and measured tradeoffs.
-- Add an architecture/FSM diagram and selected waveforms.
+- [x] Summarize architecture and simulation verification results.
+- [x] Add architecture/FSM diagrams and selected waveforms.
 - Replace placeholder resume claims with measured numbers.
 - Tag a reproducible release commit.
 
